@@ -1,0 +1,1 @@
+var json_MFGKabinetetKryesore_10 = {"type":"FeatureCollection","name":"MFGKabinetetKryesore_10","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},"features":[{"type":"Feature","properties":{"Lokacioni":null,"Lb":"MFG-01"},"geometry":{"type":"Point","coordinates":[9.010807544432426,51.471687614613273]}}]}
