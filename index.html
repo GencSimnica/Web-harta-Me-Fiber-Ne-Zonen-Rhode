@@ -16,17 +16,86 @@
         <link rel="stylesheet" href="css/leaflet.photon.css">
         <link rel="stylesheet" href="css/leaflet-measure.css">
         <style>
-        html, body, #map {
-            width: 100%;
-            height: 100%;
-            padding: 0;
-            margin: 0;
-        }
-        </style>
+/* Trupi i faqes dhe harta */
+html, body, #map {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+/* KUTIA E TITULLIT – QENDËRZUAR, ME KORNIZË */
+#header-title {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.97);
+    padding: 10px 28px;
+    border-radius: 12px;
+    border: 1px solid #d9d9d9;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+    z-index: 9999;
+    text-align: center;
+    white-space: nowrap;
+}
+
+#header-title h1 {
+    margin: 0;
+    padding: 0;
+    font-size: 22px;
+    font-weight: 700;
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: #222;
+}
+
+/* Shkalla DINAMIKE 1 : N (poshtë majtas) */
+.leaflet-control-scale-ratio {
+    background: rgba(255,255,255,0.95);
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-family: "Segoe UI", Arial, sans-serif;
+    border: 1px solid #cccccc;
+}
+
+/* NORTH ARROW (sipër djathtas) */
+.leaflet-control-northarrow {
+    background: rgba(255,255,255,0.95);
+    border-radius: 6px;
+    padding: 4px 6px;
+    border: 1px solid #cccccc;
+    text-align: center;
+}
+
+.leaflet-control-northarrow .arrow {
+    width: 0;
+    height: 0;
+    margin: 0 auto 2px auto;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-bottom: 12px solid #222;
+}
+
+.leaflet-control-northarrow span {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+</style>
+
         <title></title>
     </head>
     <body>
-        <div id="map">
+
+    <!-- TITULLI I HARTËS -->
+    <div id="header-title">
+        <h1>Plani për Fiber FTTH Rhode</h1>
+    </div>
+
+    <!-- HARTA -->
+    <div id="map"></div>
         </div>
         <script src="js/qgis2web_expressions.js"></script>
         <script src="js/leaflet.js"></script>
@@ -90,6 +159,71 @@
         var map = L.map('map', {
             zoomControl:false, maxZoom:28, minZoom:1
         }).fitBounds([[51.46974362324412,9.002862061803746],[51.47369984293004,9.011327084690397]]);
+			// ===== SHKALLA DINAMIKE 1 : N =====
+L.Control.ScaleRatio = L.Control.extend({
+    onAdd: function (map) {
+        var div = L.DomUtil.create('div', 'leaflet-control-scale-ratio');
+        div.id = 'scale-ratio';
+        div.innerHTML = '≈ 1 : …';
+        return div;
+    },
+    onRemove: function (map) {
+        // nuk kemi nevojë për asgjë këtu
+    }
+});
+
+L.control.scaleRatio = function (opts) {
+    return new L.Control.ScaleRatio(opts);
+};
+
+var scaleRatioControl = L.control.scaleRatio({
+    position: 'bottomleft'
+}).addTo(map);
+
+function updateScaleRatio() {
+    var center = map.getCenter();
+    var zoom = map.getZoom();
+
+    // WebMercator: metra për pixel
+    var latRad = center.lat * Math.PI / 180;
+    var metersPerPixel = 156543.03392 * Math.cos(latRad) / Math.pow(2, zoom);
+
+    // DPI real (rreth 96) dhe inch në metër
+    var dpi = 96;
+    var inchesPerMeter = 39.3701;
+
+    // Denominatori i shkallës
+    var scaleDenom = metersPerPixel * dpi * inchesPerMeter;
+
+    // Rrumbullako në 100-she
+    var nice = Math.round(scaleDenom / 100) * 100;
+
+    document.getElementById('scale-ratio').innerHTML =
+        '≈ 1 : ' + nice.toLocaleString('de-DE');
+}
+
+map.on('zoomend moveend', updateScaleRatio);
+updateScaleRatio();
+// ===== FUND I SHKALLËS 1 : N =====
+
+			// ===== NORTH ARROW =====
+L.Control.NorthArrow = L.Control.extend({
+    onAdd: function (map) {
+        var div = L.DomUtil.create('div', 'leaflet-control-northarrow');
+        div.innerHTML = '<div class="arrow"></div><span>N</span>';
+        return div;
+    },
+    onRemove: function (map) {
+        // asgjë këtu
+    }
+});
+
+L.control.northArrow = function (opts) {
+    return new L.Control.NorthArrow(opts);
+};
+
+L.control.northArrow({ position: 'topright' }).addTo(map);
+
         var hash = new L.Hash(map);
         map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
         var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
