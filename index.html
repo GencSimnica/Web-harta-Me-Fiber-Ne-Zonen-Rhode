@@ -1,0 +1,1614 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/MarkerCluster.css">
+        <link rel="stylesheet" href="css/MarkerCluster.Default.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title></title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet-svg-shape-markers.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="js/leaflet.markercluster.js"></script>
+        <script src="data/ParcelateZones_1.js"></script>
+        <script src="data/ZonateGrupuara_2.js"></script>
+        <script src="data/ZonaeStudimit_3.js"></script>
+        <script src="data/KabelLinjatfiziketfibres_4.js"></script>
+        <script src="data/Tubacionetprzgjerim_5.js"></script>
+        <script src="data/AbonenttAktivPasiv_6.js"></script>
+        <script src="data/abonentt_7.js"></script>
+        <script src="data/NVTPikendarjaesinjalit_8.js"></script>
+        <script src="data/PiklidhjaBB_9.js"></script>
+        <script src="data/MFGKabinetetKryesore_10.js"></script>
+        <script>
+        var m2px = 1;
+        function newM2px() {
+            var centerLatLng = map.getCenter();
+            var pointC = map.latLngToContainerPoint(centerLatLng);
+            var pointX = [pointC.x + 100, pointC.y];
+
+            var latLngC = map.containerPointToLatLng(pointC);
+            var latLngX = map.containerPointToLatLng(pointX);
+
+            var distanceX = latLngC.distanceTo(latLngX)/100;
+
+            reciprocal = 1 / distanceX;
+            m2px = reciprocal;
+        }
+        function geoStyle(m) {
+            return Math.ceil(m * m2px);
+        }
+        var highlightLayer;
+        function highlightFeature(e) {
+            highlightLayer = e.target;
+
+            if (e.target.feature.geometry.type === 'LineString' || e.target.feature.geometry.type === 'MultiLineString') {
+              highlightLayer.setStyle({
+                color: '#ffff00',
+              });
+            } else {
+              highlightLayer.setStyle({
+                fillColor: '#ffff00',
+                fillOpacity: 1
+              });
+            }
+            highlightLayer.openPopup();
+        }
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[51.46974362324412,9.002862061803746],[51.47369984293004,9.011327084690397]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        map.createPane('pane_OSMStandard_0');
+        map.getPane('pane_OSMStandard_0').style.zIndex = 400;
+        var layer_OSMStandard_0 = L.tileLayer('http://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            pane: 'pane_OSMStandard_0',
+            opacity: 1.0,
+            attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors, CC-BY-SA</a>',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 19
+        });
+        layer_OSMStandard_0;
+        map.addLayer(layer_OSMStandard_0);
+        function pop_ParcelateZones_1(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Pershkrimi'] !== null ? autolinker.link(String(feature.properties['Pershkrimi']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nr-Parceles'] !== null ? autolinker.link(String(feature.properties['Nr-Parceles']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_ParcelateZones_1_0() {
+            return {
+                pane: 'pane_ParcelateZones_1',
+                opacity: 1,
+                color: 'rgba(158,154,154,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_ParcelateZones_1');
+        map.getPane('pane_ParcelateZones_1').style.zIndex = 401;
+        map.getPane('pane_ParcelateZones_1').style['mix-blend-mode'] = 'normal';
+        var layer_ParcelateZones_1 = new L.geoJson(json_ParcelateZones_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_ParcelateZones_1',
+            layerName: 'layer_ParcelateZones_1',
+            pane: 'pane_ParcelateZones_1',
+            onEachFeature: pop_ParcelateZones_1,
+            style: style_ParcelateZones_1_0,
+        });
+        bounds_group.addLayer(layer_ParcelateZones_1);
+        map.addLayer(layer_ParcelateZones_1);
+        function pop_ZonateGrupuara_2(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LWeb'] !== null ? autolinker.link(String(feature.properties['LWeb']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_ZonateGrupuara_2_0(feature) {
+            switch(String(feature.properties['q2wHide_ID'])) {
+                case '1':
+                    return {
+                pane: 'pane_ZonateGrupuara_2',
+                opacity: 1,
+                color: 'rgba(38,89,128,0.0)',
+                dashArray: 'null',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: geoStyle(1.0), 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(202,111,120,0.5)',
+                interactive: true,
+            }
+                    break;
+                case '2':
+                    return {
+                pane: 'pane_ZonateGrupuara_2',
+                opacity: 1,
+                color: 'rgba(38,89,128,0.0)',
+                dashArray: 'null',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: geoStyle(1.0), 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(220,202,40,0.5)',
+                interactive: true,
+            }
+                    break;
+                case '3':
+                    return {
+                pane: 'pane_ZonateGrupuara_2',
+                opacity: 1,
+                color: 'rgba(38,89,128,0.0)',
+                dashArray: 'null',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: geoStyle(1.0), 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(126,135,214,0.5)',
+                interactive: true,
+            }
+                    break;
+                case '4':
+                    return {
+                pane: 'pane_ZonateGrupuara_2',
+                opacity: 1,
+                color: 'rgba(38,89,128,0.0)',
+                dashArray: 'null',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: geoStyle(1.0), 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(95,229,216,0.5)',
+                interactive: true,
+            }
+                    break;
+                case '5':
+                    return {
+                pane: 'pane_ZonateGrupuara_2',
+                opacity: 1,
+                color: 'rgba(38,89,128,0.0)',
+                dashArray: 'null',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: geoStyle(1.0), 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(189,83,201,0.5)',
+                interactive: true,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_ZonateGrupuara_2',
+                opacity: 1,
+                color: 'rgba(38,89,128,0.0)',
+                dashArray: 'null',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: geoStyle(1.0), 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(56,226,37,0.5)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_ZonateGrupuara_2');
+        map.getPane('pane_ZonateGrupuara_2').style.zIndex = 402;
+        map.getPane('pane_ZonateGrupuara_2').style['mix-blend-mode'] = 'normal';
+        var layer_ZonateGrupuara_2 = new L.geoJson(json_ZonateGrupuara_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_ZonateGrupuara_2',
+            layerName: 'layer_ZonateGrupuara_2',
+            pane: 'pane_ZonateGrupuara_2',
+            onEachFeature: pop_ZonateGrupuara_2,
+            style: style_ZonateGrupuara_2_0,
+        });
+        bounds_group.addLayer(layer_ZonateGrupuara_2);
+        map.addLayer(layer_ZonateGrupuara_2);
+        function pop_ZonaeStudimit_3(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['LWeb'] !== null ? autolinker.link(String(feature.properties['LWeb']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_ZonaeStudimit_3_0() {
+            return {
+                pane: 'pane_ZonaeStudimit_3',
+                opacity: 1,
+                color: 'rgba(53,121,177,1.0)',
+                dashArray: '16.0,8.0,4.0,8.0,4.0,8.0',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 4.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_ZonaeStudimit_3');
+        map.getPane('pane_ZonaeStudimit_3').style.zIndex = 403;
+        map.getPane('pane_ZonaeStudimit_3').style['mix-blend-mode'] = 'normal';
+        var layer_ZonaeStudimit_3 = new L.geoJson(json_ZonaeStudimit_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_ZonaeStudimit_3',
+            layerName: 'layer_ZonaeStudimit_3',
+            pane: 'pane_ZonaeStudimit_3',
+            onEachFeature: pop_ZonaeStudimit_3,
+            style: style_ZonaeStudimit_3_0,
+        });
+        bounds_group.addLayer(layer_ZonaeStudimit_3);
+        map.addLayer(layer_ZonaeStudimit_3);
+        function pop_KabelLinjatfiziketfibres_4(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">NVT</th>\
+                        <td>' + (feature.properties['NVT'] !== null ? autolinker.link(String(feature.properties['NVT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Gjatësia për Metër</th>\
+                        <td>' + (feature.properties['Gjatësia për Metër'] !== null ? autolinker.link(String(feature.properties['Gjatësia për Metër']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Emërtimi'] !== null ? autolinker.link(String(feature.properties['Emërtimi']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_KabelLinjatfiziketfibres_4_0() {
+            return {
+                pane: 'pane_KabelLinjatfiziketfibres_4',
+                opacity: 1,
+                color: 'rgba(9,1,255,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_KabelLinjatfiziketfibres_4');
+        map.getPane('pane_KabelLinjatfiziketfibres_4').style.zIndex = 404;
+        map.getPane('pane_KabelLinjatfiziketfibres_4').style['mix-blend-mode'] = 'normal';
+        var layer_KabelLinjatfiziketfibres_4 = new L.geoJson(json_KabelLinjatfiziketfibres_4, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_KabelLinjatfiziketfibres_4',
+            layerName: 'layer_KabelLinjatfiziketfibres_4',
+            pane: 'pane_KabelLinjatfiziketfibres_4',
+            onEachFeature: pop_KabelLinjatfiziketfibres_4,
+            style: style_KabelLinjatfiziketfibres_4_0,
+        });
+        bounds_group.addLayer(layer_KabelLinjatfiziketfibres_4);
+        map.addLayer(layer_KabelLinjatfiziketfibres_4);
+        function pop_Tubacionetprzgjerim_5(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Lloji'] !== null ? autolinker.link(String(feature.properties['Lloji']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['NVT'] !== null ? autolinker.link(String(feature.properties['NVT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Ngjyra'] !== null ? autolinker.link(String(feature.properties['Ngjyra']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kanali'] !== null ? autolinker.link(String(feature.properties['Kanali']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Emërtimi</th>\
+                        <td>' + (feature.properties['Emërtimi'] !== null ? autolinker.link(String(feature.properties['Emërtimi']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+        function style_Tubacionetprzgjerim_5_0(feature) {
+            var context = {
+                feature: feature,
+                variables: {}
+            };
+            // Start of if blocks and style check logic
+            if (exp_Tubacionetprzgjerim_5rule0_eval_expression(context)) {
+                  return {
+                pane: 'pane_Tubacionetprzgjerim_5',
+                opacity: 1,
+                color: 'rgba(65,65,255,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: true,
+            };
+                }
+                else if (exp_Tubacionetprzgjerim_5rule1_eval_expression(context)) {
+                  return {
+                pane: 'pane_Tubacionetprzgjerim_5',
+                opacity: 1,
+                color: 'rgba(255,124,1,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: true,
+            };
+                }
+                else if (exp_Tubacionetprzgjerim_5rule2_eval_expression(context)) {
+                  return {
+                pane: 'pane_Tubacionetprzgjerim_5',
+                opacity: 1,
+                color: 'rgba(2,149,16,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: true,
+            };
+                }
+                else if (exp_Tubacionetprzgjerim_5rule3_eval_expression(context)) {
+                  return {
+                pane: 'pane_Tubacionetprzgjerim_5',
+                opacity: 1,
+                color: 'rgba(195,76,208,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: true,
+            };
+                }
+                else if (exp_Tubacionetprzgjerim_5rule4_eval_expression(context)) {
+                  return {
+                pane: 'pane_Tubacionetprzgjerim_5',
+                opacity: 1,
+                color: 'rgba(255,18,1,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: true,
+            };
+                }
+                else if (exp_Tubacionetprzgjerim_5rule5_eval_expression(context)) {
+                  return {
+                pane: 'pane_Tubacionetprzgjerim_5',
+                opacity: 1,
+                color: 'rgba(255,18,1,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: true,
+            };
+                }
+                else if (exp_Tubacionetprzgjerim_5rule6_eval_expression(context)) {
+                  return {
+                pane: 'pane_Tubacionetprzgjerim_5',
+                opacity: 1,
+                color: 'rgba(255,18,1,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: true,
+            };
+                }
+            else {
+                return {fill: false, stroke: false};
+            }
+        }
+        map.createPane('pane_Tubacionetprzgjerim_5');
+        map.getPane('pane_Tubacionetprzgjerim_5').style.zIndex = 405;
+        map.getPane('pane_Tubacionetprzgjerim_5').style['mix-blend-mode'] = 'normal';
+        var layer_Tubacionetprzgjerim_5 = new L.geoJson(json_Tubacionetprzgjerim_5, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Tubacionetprzgjerim_5',
+            layerName: 'layer_Tubacionetprzgjerim_5',
+            pane: 'pane_Tubacionetprzgjerim_5',
+            onEachFeature: pop_Tubacionetprzgjerim_5,
+            style: style_Tubacionetprzgjerim_5_0,
+        });
+        bounds_group.addLayer(layer_Tubacionetprzgjerim_5);
+        map.addLayer(layer_Tubacionetprzgjerim_5);
+        function pop_AbonenttAktivPasiv_6(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Te_ID_Tech'] !== null ? autolinker.link(String(feature.properties['Te_ID_Tech']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Ba_Bez'] !== null ? autolinker.link(String(feature.properties['Ba_Bez']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['adress'] !== null ? autolinker.link(String(feature.properties['adress']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ID_Color'] !== null ? autolinker.link(String(feature.properties['ID_Color']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Teilnehmer'] !== null ? autolinker.link(String(feature.properties['Teilnehmer']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_AbonenttAktivPasiv_6_0(feature) {
+            switch(String(feature.properties['Teilnehmer'])) {
+                case 'Inaktiv':
+                    return {
+                pane: 'pane_AbonenttAktivPasiv_6',
+                radius: 11.0,
+                opacity: 1,
+                color: 'rgba(255,1,1,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(232,113,141,0.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Aktiv':
+                    return {
+                pane: 'pane_AbonenttAktivPasiv_6',
+                radius: 11.0,
+                opacity: 1,
+                color: 'rgba(4,112,20,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(141,90,153,0.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_AbonenttAktivPasiv_6');
+        map.getPane('pane_AbonenttAktivPasiv_6').style.zIndex = 406;
+        map.getPane('pane_AbonenttAktivPasiv_6').style['mix-blend-mode'] = 'normal';
+        var layer_AbonenttAktivPasiv_6 = new L.geoJson(json_AbonenttAktivPasiv_6, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_AbonenttAktivPasiv_6',
+            layerName: 'layer_AbonenttAktivPasiv_6',
+            pane: 'pane_AbonenttAktivPasiv_6',
+            onEachFeature: pop_AbonenttAktivPasiv_6,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_AbonenttAktivPasiv_6_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_AbonenttAktivPasiv_6);
+        map.addLayer(layer_AbonenttAktivPasiv_6);
+        function pop_abonentt_7(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Adresa</th>\
+                        <td class="visible-with-data" id="Adresa">' + (feature.properties['Adresa'] !== null ? autolinker.link(String(feature.properties['Adresa']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">ID_Ngjyra</th>\
+                        <td class="visible-with-data" id="ID_Ngjyra">' + (feature.properties['ID_Ngjyra'] !== null ? autolinker.link(String(feature.properties['ID_Ngjyra']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Abonentet(</th>\
+                        <td>' + (feature.properties['Abonentet('] !== null ? autolinker.link(String(feature.properties['Abonentet(']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Rruga'] !== null ? autolinker.link(String(feature.properties['Rruga']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_abonentt_7_0(feature) {
+            switch(String(feature.properties['ID_Ngjyra'])) {
+                case '1':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(227,26,28,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '2':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(51,160,44,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '3':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(29,42,229,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '4':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,1,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '5':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,255,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '6':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(184,184,184,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '7':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(145,82,45,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '8':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(120,60,194,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '9':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(36,246,246,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '10':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(0,0,0,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '11':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,158,23,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '12':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(232,113,141,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '13':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(227,26,28,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '14':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(51,160,44,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '15':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(29,42,229,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '16':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,1,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '17':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,255,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '18':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(184,184,184,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '19':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(145,82,45,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '20':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(120,60,194,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '21':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(36,246,246,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '22':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(0,0,0,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '23':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,158,23,1.0)',
+                interactive: true,
+            }
+                    break;
+                case '24':
+                    return {
+                pane: 'pane_abonentt_7',
+                shape: 'diamond',
+                radius: 10.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(232,113,141,1.0)',
+                interactive: true,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_abonentt_7',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(114,155,111,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_abonentt_7');
+        map.getPane('pane_abonentt_7').style.zIndex = 407;
+        map.getPane('pane_abonentt_7').style['mix-blend-mode'] = 'normal';
+        var layer_abonentt_7 = new L.geoJson(json_abonentt_7, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_abonentt_7',
+            layerName: 'layer_abonentt_7',
+            pane: 'pane_abonentt_7',
+            onEachFeature: pop_abonentt_7,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_abonentt_7_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_abonentt_7);
+        map.addLayer(layer_abonentt_7);
+        function pop_NVTPikendarjaesinjalit_8(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Lloji-Tjtr'] !== null ? autolinker.link(String(feature.properties['Lloji-Tjtr']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Lweb</th>\
+                        <td>' + (feature.properties['Lweb'] !== null ? autolinker.link(String(feature.properties['Lweb']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_NVTPikendarjaesinjalit_8_0() {
+            return {
+                pane: 'pane_NVTPikendarjaesinjalit_8',
+                shape: 'square',
+                radius: 9.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(64,149,192,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_NVTPikendarjaesinjalit_8');
+        map.getPane('pane_NVTPikendarjaesinjalit_8').style.zIndex = 408;
+        map.getPane('pane_NVTPikendarjaesinjalit_8').style['mix-blend-mode'] = 'normal';
+        var layer_NVTPikendarjaesinjalit_8 = new L.geoJson(json_NVTPikendarjaesinjalit_8, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_NVTPikendarjaesinjalit_8',
+            layerName: 'layer_NVTPikendarjaesinjalit_8',
+            pane: 'pane_NVTPikendarjaesinjalit_8',
+            onEachFeature: pop_NVTPikendarjaesinjalit_8,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.shapeMarker(latlng, style_NVTPikendarjaesinjalit_8_0(feature));
+            },
+        });
+        var cluster_NVTPikendarjaesinjalit_8 = new L.MarkerClusterGroup({showCoverageOnHover: false,
+            spiderfyDistanceMultiplier: 2});
+        cluster_NVTPikendarjaesinjalit_8.addLayer(layer_NVTPikendarjaesinjalit_8);
+
+        bounds_group.addLayer(layer_NVTPikendarjaesinjalit_8);
+        cluster_NVTPikendarjaesinjalit_8.addTo(map);
+        function pop_PiklidhjaBB_9(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Koordinata X'] !== null ? autolinker.link(String(feature.properties['Koordinata X']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Koordinata Y'] !== null ? autolinker.link(String(feature.properties['Koordinata Y']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nyja'] !== null ? autolinker.link(String(feature.properties['Nyja']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2"><strong>Komuna,Vendbanimi</strong><br />' + (feature.properties['Komuna,Vendbanimi'] !== null ? autolinker.link(String(feature.properties['Komuna,Vendbanimi']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PiklidhjaBB_9_0() {
+            return {
+                pane: 'pane_PiklidhjaBB_9',
+                shape: 'triangle',
+                radius: 5.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(251,255,1,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PiklidhjaBB_9');
+        map.getPane('pane_PiklidhjaBB_9').style.zIndex = 409;
+        map.getPane('pane_PiklidhjaBB_9').style['mix-blend-mode'] = 'normal';
+        var layer_PiklidhjaBB_9 = new L.geoJson(json_PiklidhjaBB_9, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PiklidhjaBB_9',
+            layerName: 'layer_PiklidhjaBB_9',
+            pane: 'pane_PiklidhjaBB_9',
+            onEachFeature: pop_PiklidhjaBB_9,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.shapeMarker(latlng, style_PiklidhjaBB_9_0(feature));
+            },
+        });
+        var cluster_PiklidhjaBB_9 = new L.MarkerClusterGroup({showCoverageOnHover: false,
+            spiderfyDistanceMultiplier: 2});
+        cluster_PiklidhjaBB_9.addLayer(layer_PiklidhjaBB_9);
+
+        bounds_group.addLayer(layer_PiklidhjaBB_9);
+        cluster_PiklidhjaBB_9.addTo(map);
+        function pop_MFGKabinetetKryesore_10(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Lokacioni'] !== null ? autolinker.link(String(feature.properties['Lokacioni']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Lb</th>\
+                        <td>' + (feature.properties['Lb'] !== null ? autolinker.link(String(feature.properties['Lb']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_MFGKabinetetKryesore_10_0() {
+            return {
+                pane: 'pane_MFGKabinetetKryesore_10',
+                shape: 'square',
+                radius: 9.0,
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(212,133,36,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_MFGKabinetetKryesore_10');
+        map.getPane('pane_MFGKabinetetKryesore_10').style.zIndex = 410;
+        map.getPane('pane_MFGKabinetetKryesore_10').style['mix-blend-mode'] = 'normal';
+        var layer_MFGKabinetetKryesore_10 = new L.geoJson(json_MFGKabinetetKryesore_10, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_MFGKabinetetKryesore_10',
+            layerName: 'layer_MFGKabinetetKryesore_10',
+            pane: 'pane_MFGKabinetetKryesore_10',
+            onEachFeature: pop_MFGKabinetetKryesore_10,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.shapeMarker(latlng, style_MFGKabinetetKryesore_10_0(feature));
+            },
+        });
+        var cluster_MFGKabinetetKryesore_10 = new L.MarkerClusterGroup({showCoverageOnHover: false,
+            spiderfyDistanceMultiplier: 2});
+        cluster_MFGKabinetetKryesore_10.addLayer(layer_MFGKabinetetKryesore_10);
+
+        bounds_group.addLayer(layer_MFGKabinetetKryesore_10);
+        cluster_MFGKabinetetKryesore_10.addTo(map);
+        var overlaysTree = [
+            {label: '<img src="legend/MFGKabinetetKryesore_10.png" /> MFG(Kabinetet Kryesore)', layer: cluster_MFGKabinetetKryesore_10},
+            {label: '<img src="legend/PiklidhjaBB_9.png" /> Pikëlidhja BB', layer: cluster_PiklidhjaBB_9},
+            {label: '<img src="legend/NVTPikendarjaesinjalit_8.png" /> NVT(Pike-ndarja e sinjalit)', layer: cluster_NVTPikendarjaesinjalit_8},
+            {label: 'abonentt<br /><table><tr><td style="text-align: center;"><img src="legend/abonentt_7_KUQE0.png" /></td><td>KUQE</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_GJELBER1.png" /></td><td>GJELBER</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_KALTER2.png" /></td><td>KALTER</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_VERDHE3.png" /></td><td>VERDHE</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_BARDHE4.png" /></td><td>BARDHE</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_HIRIT5.png" /></td><td>HIRIT</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_KAFE6.png" /></td><td>KAFE</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_VIOLET7.png" /></td><td>VIOLET</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_TÜRKIS8.png" /></td><td>TÜRKIS</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_ZEZE9.png" /></td><td>ZEZE</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_PORTOKALLE10.png" /></td><td>PORTOKALLE</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_ROSA11.png" /></td><td>ROSA</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_KUQE212.png" /></td><td>KUQE-2</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_GJELBER213.png" /></td><td>GJELBER-2</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_KALTER214.png" /></td><td>KALTER-2</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_VERDHE215.png" /></td><td>VERDHE-2</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_BARDHE216.png" /></td><td>BARDHE-2</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_HIRI217.png" /></td><td>HIRI-2</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_KAFE218.png" /></td><td>KAFE-2</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_VIOLET219.png" /></td><td>VIOLET-2</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_TÜRKIS220.png" /></td><td>TÜRKIS-2</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_ZEZE221.png" /></td><td>ZEZE-2</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_PORTOKALLE222.png" /></td><td>PORTOKALLE-2</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_ROSA223.png" /></td><td>ROSA-2</td></tr><tr><td style="text-align: center;"><img src="legend/abonentt_7_24.png" /></td><td></td></tr></table>', layer: layer_abonentt_7},
+            {label: 'Abonentët(Aktiv-Pasiv)<br /><table><tr><td style="text-align: center;"><img src="legend/AbonenttAktivPasiv_6_Inaktiv0.png" /></td><td>Inaktiv</td></tr><tr><td style="text-align: center;"><img src="legend/AbonenttAktivPasiv_6_Aktiv1.png" /></td><td>Aktiv</td></tr></table>', layer: layer_AbonenttAktivPasiv_6},
+            {label: 'Tubacionet për zgjerim<br /><table><tr><td style="text-align: center;"><img src="legend/Tubacionetprzgjerim_5_24x70.png" /></td><td>24x7</td></tr><tr><td style="text-align: center;"><img src="legend/Tubacionetprzgjerim_5_12x71.png" /></td><td>12x7</td></tr><tr><td style="text-align: center;"><img src="legend/Tubacionetprzgjerim_5_1x72.png" /></td><td>1x7</td></tr><tr><td style="text-align: center;"><img src="legend/Tubacionetprzgjerim_5_7x143.png" /></td><td>7x14</td></tr><tr><td style="text-align: center;"><img src="legend/Tubacionetprzgjerim_5_7x14BB4.png" /></td><td>7x14, BB</td></tr><tr><td style="text-align: center;"><img src="legend/Tubacionetprzgjerim_5_7x14BB5.png" /></td><td>7x14, BB</td></tr><tr><td style="text-align: center;"><img src="legend/Tubacionetprzgjerim_5_7x14BB6.png" /></td><td>7x14, BB</td></tr></table>', layer: layer_Tubacionetprzgjerim_5},
+            {label: '<img src="legend/KabelLinjatfiziketfibres_4.png" /> Kabel(Linjat fizike të fibres)', layer: layer_KabelLinjatfiziketfibres_4},
+            {label: '<img src="legend/ZonaeStudimit_3.png" /> Zona e Studimit', layer: layer_ZonaeStudimit_3},
+            {label: 'Zonat e Grupuara<br /><table><tr><td style="text-align: center;"><img src="legend/ZonateGrupuara_2_10.png" /></td><td>1</td></tr><tr><td style="text-align: center;"><img src="legend/ZonateGrupuara_2_21.png" /></td><td>2</td></tr><tr><td style="text-align: center;"><img src="legend/ZonateGrupuara_2_32.png" /></td><td>3</td></tr><tr><td style="text-align: center;"><img src="legend/ZonateGrupuara_2_43.png" /></td><td>4</td></tr><tr><td style="text-align: center;"><img src="legend/ZonateGrupuara_2_54.png" /></td><td>5</td></tr><tr><td style="text-align: center;"><img src="legend/ZonateGrupuara_2_5.png" /></td><td></td></tr></table>', layer: layer_ZonateGrupuara_2},
+            {label: '<img src="legend/ParcelateZones_1.png" /> Parcelat e Zones', layer: layer_ParcelateZones_1},
+            {label: "OSM Standard", layer: layer_OSMStandard_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: false, 
+        });
+        lay.addTo(map);
+		document.addEventListener("DOMContentLoaded", function() {
+            // set new Layers List height which considers toggle icon
+            function newLayersListHeight() {
+                var layerScrollbarElement = document.querySelector('.leaflet-control-layers-scrollbar');
+                if (layerScrollbarElement) {
+                    var layersListElement = document.querySelector('.leaflet-control-layers-list');
+                    var originalHeight = layersListElement.style.height 
+                        || window.getComputedStyle(layersListElement).height;
+                    var newHeight = parseFloat(originalHeight) - 50;
+                    layersListElement.style.height = newHeight + 'px';
+                }
+            }
+            var isLayersListExpanded = true;
+            var controlLayersElement = document.querySelector('.leaflet-control-layers');
+            var toggleLayerControl = document.querySelector('.leaflet-control-layers-toggle');
+            // toggle Collapsed/Expanded and apply new Layers List height
+            toggleLayerControl.addEventListener('click', function() {
+                if (isLayersListExpanded) {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                } else {
+                    controlLayersElement.classList.add('leaflet-control-layers-expanded');
+                }
+                isLayersListExpanded = !isLayersListExpanded;
+                newLayersListHeight()
+            });	
+			// apply new Layers List height if toggle layerstree
+			if (controlLayersElement) {
+				controlLayersElement.addEventListener('click', function(event) {
+					var toggleLayerHeaderPointer = event.target.closest('.leaflet-layerstree-header-pointer span');
+					if (toggleLayerHeaderPointer) {
+						newLayersListHeight();
+					}
+				});
+			}
+            // Collapsed/Expanded at Start to apply new height
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            // Collapsed touch/small screen
+            var isSmallScreen = window.innerWidth < 650;
+            if (isSmallScreen) {
+                setTimeout(function() {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                    isLayersListExpanded = !isLayersListExpanded;
+                }, 500);
+            }  
+        });       
+        setBounds();
+        var i = 0;
+        layer_abonentt_7.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Rruga'] !== null?String('<div style="color: #323232; font-size: 7pt; font-family: \'Segoe UI\', sans-serif;">' + layer.feature.properties['Rruga']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_abonentt_7'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PiklidhjaBB_9.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['q2wHide_id'] !== null?String('<div style="color: #323232; font-size: 8pt; font-family: \'Segoe UI\', sans-serif;">' + layer.feature.properties['q2wHide_id']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PiklidhjaBB_9'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_MFGKabinetetKryesore_10.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['q2wHide_Emr_Ndrt'] !== null?String('<div style="color: #d06500; font-size: 20pt; font-weight: bold; font-family: \'Segoe UI\', sans-serif;">' + layer.feature.properties['q2wHide_Emr_Ndrt']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_MFGKabinetetKryesore_10'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        newM2px();
+
+            layer_ZonateGrupuara_2.setStyle(style_ZonateGrupuara_2_0);
+        map.on("zoomend", function(){
+            newM2px();
+
+            layer_ZonateGrupuara_2.setStyle(style_ZonateGrupuara_2_0);
+        });
+        resetLabels([layer_ZonateGrupuara_2,layer_AbonenttAktivPasiv_6,layer_abonentt_7,layer_PiklidhjaBB_9,layer_MFGKabinetetKryesore_10]);
+        map.on("zoomend", function(){
+            resetLabels([layer_ZonateGrupuara_2,layer_AbonenttAktivPasiv_6,layer_abonentt_7,layer_PiklidhjaBB_9,layer_MFGKabinetetKryesore_10]);
+        });
+        map.on("layeradd", function(){
+            resetLabels([layer_ZonateGrupuara_2,layer_AbonenttAktivPasiv_6,layer_abonentt_7,layer_PiklidhjaBB_9,layer_MFGKabinetetKryesore_10]);
+        });
+        map.on("layerremove", function(){
+            resetLabels([layer_ZonateGrupuara_2,layer_AbonenttAktivPasiv_6,layer_abonentt_7,layer_PiklidhjaBB_9,layer_MFGKabinetetKryesore_10]);
+        });
+        </script>        
+    </body>
+</html>
